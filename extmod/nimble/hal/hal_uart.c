@@ -60,7 +60,10 @@ int hal_uart_init_cbs(uint32_t port, hal_uart_tx_cb_t tx_cb, void *tx_arg, hal_u
 }
 
 int hal_uart_config(uint32_t port, uint32_t baudrate, uint32_t bits, uint32_t stop, uint32_t parity, uint32_t flow) {
-    return mp_bluetooth_hci_uart_init(port, baudrate);
+    // Called by NimBLE's uart_ll transport from nimble_port_init(). The UART has
+    // already been opened (and the controller initialised, which may have changed
+    // the baudrate) by mp_bluetooth_nimble_port_hci_init(), so nothing to do here.
+    return 0;
 }
 
 void hal_uart_start_tx(uint32_t port) {

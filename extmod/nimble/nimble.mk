@@ -34,13 +34,6 @@ CFLAGS_EXTMOD += -DMICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING=1
 NIMBLE_LIB_DIR = lib/mynewt-nimble
 
 SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_LIB_DIR)/, \
-	$(addprefix ext/tinycrypt/src/, \
-		aes_encrypt.c \
-		cmac_mode.c \
-		ecc.c \
-		ecc_dh.c \
-		utils.c \
-		) \
 	nimble/host/services/gap/src/ble_svc_gap.c \
 	nimble/host/services/gatt/src/ble_svc_gatt.c \
 	$(addprefix nimble/host/src/, \
@@ -68,6 +61,7 @@ SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_LIB_DIR)/, \
 		ble_hs_misc.c \
 		ble_hs_mqueue.c \
 		ble_hs_pvcy.c \
+		ble_hs_shutdown.c \
 		ble_hs_startup.c \
 		ble_hs_stop.c \
 		ble_ibeacon.c \
@@ -75,7 +69,6 @@ SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_LIB_DIR)/, \
 		ble_l2cap_coc.c \
 		ble_l2cap_sig.c \
 		ble_l2cap_sig_cmd.c \
-		ble_monitor.c \
 		ble_sm_alg.c \
 		ble_sm.c \
 		ble_sm_cmd.c \
@@ -86,14 +79,16 @@ SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_LIB_DIR)/, \
 		ble_uuid.c \
 		) \
 	nimble/host/util/src/addr.c \
-	nimble/transport/uart/src/ble_hci_uart.c \
+	nimble/transport/src/transport.c \
+	nimble/transport/common/hci_h4/src/hci_h4.c \
+	nimble/transport/uart_ll/src/hci_uart.c \
 	$(addprefix porting/nimble/src/, \
 		endian.c \
 		mem.c \
 		nimble_port.c \
 		os_mbuf.c \
 		os_mempool.c \
-		os_msys_init.c \
+		os_msys.c \
 		) \
 	)
 	# nimble/host/store/ram/src/ble_store_ram.c \
@@ -105,17 +100,17 @@ SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_EXTMOD_DIR)/, \
 
 INC += -I$(TOP)/$(NIMBLE_EXTMOD_DIR)
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)
-INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/ext/tinycrypt/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/host/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/host/services/gap/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/host/services/gatt/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/host/store/ram/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/host/util/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/include
-INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/transport/uart/include
+INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/transport/include
+INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/transport/common/hci_h4/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/porting/nimble/include
 
-$(BUILD)/$(NIMBLE_LIB_DIR)/%.o: CFLAGS += -Wno-maybe-uninitialized -Wno-pointer-arith -Wno-unused-but-set-variable -Wno-format -Wno-sign-compare -Wno-old-style-declaration
+$(BUILD)/$(NIMBLE_LIB_DIR)/%.o: CFLAGS += -Wno-maybe-uninitialized -Wno-pointer-arith -Wno-unused-but-set-variable -Wno-format -Wno-sign-compare -Wno-old-style-declaration -Wno-implicit-fallthrough
 
 endif
 

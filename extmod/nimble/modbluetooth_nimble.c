@@ -46,6 +46,11 @@
 // We need the definition of "struct ble_l2cap_chan".
 // See l2cap_channel_event() for details.
 #include "nimble/host/src/ble_l2cap_priv.h"
+// The L2CAP code below manages the channel's receive buffer directly and
+// assumes a single one (coc_rx.sdus[0]).
+#if defined(MYNEWT_VAL_BLE_L2CAP_COC_SDU_BUFF_COUNT) && MYNEWT_VAL(BLE_L2CAP_COC_SDU_BUFF_COUNT) != 1
+#error "MicroPython requires BLE_L2CAP_COC_SDU_BUFF_COUNT == 1"
+#endif
 #endif
 
 #if MICROPY_PY_BLUETOOTH_ENABLE_HCI_CMD || MICROPY_BLUETOOTH_USE_ZEPHYR_STATIC_ADDRESS
@@ -296,7 +301,12 @@ static int load_irk(void) {
     } else {
         DEBUG_printf("load_irk: Generating new IRK.\n");
         uint8_t rand_irk[16];
+        #if MICROPY_BLUETOOTH_NIMBLE_BINDINGS_ONLY
+        // ESP-IDF's NimBLE still uses the old name.
         rc = ble_hs_hci_util_rand(rand_irk, 16);
+        #else
+        rc = ble_hs_hci_rand(rand_irk, 16);
+        #endif
         if (rc) {
             return rc;
         }
@@ -525,12 +535,11 @@ static int central_gap_event_cb(struct ble_gap_event *event, void *arg) {
 // TODO: In the future if a port ever needs to customise these functions
 // then investigate using MP_WEAK or splitting them out to another .c file.
 
-#include "transport/uart/ble_hci_uart.h"
-
 void mp_bluetooth_nimble_port_hci_init(void) {
     DEBUG_printf("mp_bluetooth_nimble_port_hci_init (nimble default)\n");
-    // This calls mp_bluetooth_hci_uart_init (via ble_hci_uart_init --> hal_uart_config --> mp_bluetooth_hci_uart_init).
-    ble_hci_uart_init();
+    // Open the HCI UART and bring up the controller before NimBLE is initialised.
+    // NimBLE's uart_ll transport only registers its callbacks (see hal_uart.c).
+    mp_bluetooth_hci_uart_init(MICROPY_HW_BLE_UART_ID, MICROPY_HW_BLE_UART_BAUDRATE);
     mp_bluetooth_hci_controller_init();
 }
 
@@ -607,7 +616,7 @@ int mp_bluetooth_init(void) {
     #endif
 
     // Allow port (ESP32) to override NimBLE's HCI init.
-    // Otherwise default implementation above calls ble_hci_uart_init().
+    // Otherwise default implementation above opens the HCI UART.
     mp_bluetooth_nimble_port_hci_init();
 
     // Static initialization is complete, can start processing events.
@@ -1076,12 +1085,12 @@ int mp_bluetooth_gatts_notify_indicate(uint16_t conn_handle, uint16_t value_hand
 
     switch (gatts_op) {
         case MP_BLUETOOTH_GATTS_OP_NOTIFY:
-            err = ble_gattc_notify_custom(conn_handle, value_handle, om);
+            err = ble_gatts_notify_custom(conn_handle, value_handle, om);
             break;
         case MP_BLUETOOTH_GATTS_OP_INDICATE:
             // This will raise BLE_GAP_EVENT_NOTIFY_TX with a status when it is
             // acknowledged (or timeout/error).
-            err = ble_gattc_indicate_custom(conn_handle, value_handle, om);
+            err = ble_gatts_indicate_custom(conn_handle, value_handle, om);
             break;
     }
 
@@ -1628,15 +1637,15 @@ static int l2cap_channel_event(struct ble_l2cap_event *event, void *arg) {
             assert(sdu_rx);
 
             // ble_l2cap_coc_rx_fn invokes this event handler when a complete payload arrives.
-            // However, it NULLs chan->chan->coc_rx.sdu before doing so, expecting that
+            // However, it NULLs chan->chan->coc_rx.sdus[0] before doing so, expecting that
             // ble_l2cap_recv_ready will be called to give it a new mbuf.
             // This means that if another payload arrives before we call ble_l2cap_recv_ready
-            // then ble_l2cap_coc_rx_fn will NULL-deref coc_rx.sdu.
+            // then ble_l2cap_coc_rx_fn will NULL-deref coc_rx.sdus[0].
 
             // Because we're not yet ready to grant new credits to the channel, we can't call
             // ble_l2cap_recv_ready yet, so instead we just give it a new mbuf. This requires
             // ble_l2cap_priv.h for the definition of chan->chan (i.e. struct ble_l2cap_chan).
-            chan->chan->coc_rx.sdu = sdu_rx;
+            chan->chan->coc_rx.sdus[0] = sdu_rx;
 
             ble_l2cap_get_chan_info(event->receive.chan, &info);
 
@@ -1650,7 +1659,7 @@ static int l2cap_channel_event(struct ble_l2cap_event *event, void *arg) {
             // more credits. If the IRQ handler doesn't consume all available data
             // then rx_pending will be still set.
             if (!chan->rx_pending) {
-                struct os_mbuf *sdu_rx = chan->chan->coc_rx.sdu;
+                struct os_mbuf *sdu_rx = chan->chan->coc_rx.sdus[0];
                 assert(sdu_rx);
                 if (sdu_rx) {
                     ble_l2cap_recv_ready(chan->chan, sdu_rx);
@@ -1859,7 +1868,7 @@ int mp_bluetooth_l2cap_recvinto(uint16_t conn_handle, uint16_t cid, uint8_t *buf
         } else {
             // Have dest buffer and data available.
             // Figure out how much we should copy.
-            *len = min(*len, avail);
+            *len = MIN(*len, avail);
 
             // Extract the required number of bytes.
             os_mbuf_copydata(chan->rx_pending, 0, *len, buf);
@@ -1875,7 +1884,7 @@ int mp_bluetooth_l2cap_recvinto(uint16_t conn_handle, uint16_t cid, uint8_t *buf
                     // We've already given the channel a new mbuf in l2cap_channel_event above, so
                     // reuse that mbuf in the call to ble_l2cap_recv_ready. This will just
                     // give the channel more credits.
-                    struct os_mbuf *sdu_rx = chan->chan->coc_rx.sdu;
+                    struct os_mbuf *sdu_rx = chan->chan->coc_rx.sdus[0];
                     assert(sdu_rx);
                     if (sdu_rx) {
                         ble_l2cap_recv_ready(chan->chan, sdu_rx);

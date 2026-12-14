@@ -29,9 +29,20 @@
 
 #include <stdint.h>
 
+#ifndef SYSINIT_PANIC_ASSERT_MSG
 #define SYSINIT_PANIC_ASSERT_MSG(cond, msg)
+#endif
 
-#define HAL_UART_PARITY_NONE (0)
+enum hal_uart_parity {
+    HAL_UART_PARITY_NONE = 0,
+    HAL_UART_PARITY_ODD = 1,
+    HAL_UART_PARITY_EVEN = 2,
+};
+
+enum hal_uart_flow_ctl {
+    HAL_UART_FLOW_CTL_NONE = 0,
+    HAL_UART_FLOW_CTL_RTS_CTS = 1,
+};
 
 typedef int (*hal_uart_tx_cb_t)(void *arg);
 typedef int (*hal_uart_rx_cb_t)(void *arg, uint8_t data);

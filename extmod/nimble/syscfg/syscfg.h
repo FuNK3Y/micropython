@@ -17,8 +17,6 @@ void *nimble_realloc(void *ptr, size_t size);
 int nimble_sprintf(char *str, const char *fmt, ...);
 #define sprintf(str, fmt, ...) nimble_sprintf(str, fmt, __VA_ARGS__)
 
-#define MYNEWT_VAL(x) MYNEWT_VAL_##x
-
 #define MYNEWT_VAL_LOG_LEVEL (255)
 
 /*** compiler/arm-none-eabi-m4 */
@@ -146,29 +144,36 @@ int nimble_sprintf(char *str, const char *fmt, ...);
 #define MYNEWT_VAL_BLE_SVC_GAP_PPCP_SLAVE_LATENCY (0)
 #define MYNEWT_VAL_BLE_SVC_GAP_PPCP_SUPERVISION_TMO (0)
 
-/* Overridden by targets/porting-nimble (defined by nimble/transport) */
-#define MYNEWT_VAL_BLE_HCI_TRANSPORT_NIMBLE_BUILTIN (0)
-#define MYNEWT_VAL_BLE_HCI_TRANSPORT_RAM (0)
-#define MYNEWT_VAL_BLE_HCI_TRANSPORT_SOCKET (0)
-#define MYNEWT_VAL_BLE_HCI_TRANSPORT_UART (1)
+/*** nimble/transport */
+// Host on this CPU, external controller over a UART (H4).
+#define MYNEWT_VAL_BLE_TRANSPORT_HS__native (1)
+#define MYNEWT_VAL_BLE_TRANSPORT_LL__native (0)
+#define MYNEWT_VAL_BLE_TRANSPORT_LL__socket (0)
+#define MYNEWT_VAL_BLE_TRANSPORT_LL__uart_ll (1)
+#define MYNEWT_VAL_BLE_TRANSPORT_ACL_COUNT (12)
+#define MYNEWT_VAL_BLE_TRANSPORT_ACL_FROM_HS_COUNT (12)
+#define MYNEWT_VAL_BLE_TRANSPORT_ACL_FROM_LL_COUNT (12)
+#define MYNEWT_VAL_BLE_TRANSPORT_ACL_SIZE (255)
+#define MYNEWT_VAL_BLE_TRANSPORT_EVT_COUNT (8)
+#define MYNEWT_VAL_BLE_TRANSPORT_EVT_DISCARDABLE_COUNT (8)
+#define MYNEWT_VAL_BLE_TRANSPORT_EVT_SIZE (70)
 
-/*** nimble/transport/uart */
-#define MYNEWT_VAL_BLE_ACL_BUF_COUNT (12)
-#define MYNEWT_VAL_BLE_ACL_BUF_SIZE (255)
-#define MYNEWT_VAL_BLE_HCI_ACL_OUT_COUNT (12)
-#define MYNEWT_VAL_BLE_HCI_EVT_BUF_SIZE (70)
-#define MYNEWT_VAL_BLE_HCI_EVT_HI_BUF_COUNT (8)
-#define MYNEWT_VAL_BLE_HCI_EVT_LO_BUF_COUNT (8)
-
-/* Overridden by targets/porting-nimble (defined by nimble/transport/uart) */
-#define MYNEWT_VAL_BLE_HCI_UART_BAUD (MICROPY_HW_BLE_UART_BAUDRATE)
-#define MYNEWT_VAL_BLE_HCI_UART_DATA_BITS (8)
-#define MYNEWT_VAL_BLE_HCI_UART_FLOW_CTRL (1)
-#define MYNEWT_VAL_BLE_HCI_UART_PARITY (HAL_UART_PARITY_NONE)
-#define MYNEWT_VAL_BLE_HCI_UART_PORT (MICROPY_HW_BLE_UART_ID)
-#define MYNEWT_VAL_BLE_HCI_UART_STOP_BITS (1)
+/*** nimble/transport/uart_ll */
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_PORT (MICROPY_HW_BLE_UART_ID)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_BAUDRATE (MICROPY_HW_BLE_UART_BAUDRATE)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_DATA_BITS (8)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_STOP_BITS (1)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_PARITY__none (1)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_PARITY__odd (0)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_PARITY__even (0)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_FLOW_CONTROL__rtscts (1)
+#define MYNEWT_VAL_BLE_TRANSPORT_UART_LL_FLOW_CONTROL__off (0)
 
 /* Required for code that uses BLE_HS_LOG */
 #define MYNEWT_VAL_NEWT_FEATURE_LOGCFG (1)
+
+// Everything not set above takes the default value from NimBLE's own
+// generated configuration (every entry there is guarded by #ifndef).
+#include "../../../lib/mynewt-nimble/porting/nimble/include/syscfg/syscfg.h"
 
 #endif // MICROPY_INCLUDED_EXTMOD_NIMBLE_SYSCFG_H
