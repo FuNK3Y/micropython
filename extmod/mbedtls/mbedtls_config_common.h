@@ -76,6 +76,10 @@
 #define MBEDTLS_ECDH_C
 #define MBEDTLS_ECDSA_C
 #define MBEDTLS_ECP_C
+#if MICROPY_BLUETOOTH_NIMBLE && !MICROPY_BLUETOOTH_NIMBLE_BINDINGS_ONLY
+// NimBLE's security manager uses mbedTLS (since NimBLE 1.10), including AES-CMAC.
+#define MBEDTLS_CMAC_C
+#endif
 #define MBEDTLS_ENTROPY_C
 #define MBEDTLS_ERROR_C
 #define MBEDTLS_GCM_C
