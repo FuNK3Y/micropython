@@ -53,6 +53,11 @@
 #endif
 #endif
 
+#if !MICROPY_BLUETOOTH_NIMBLE_BINDINGS_ONLY && !MICROPY_TRACKED_ALLOC
+// NimBLE's security manager uses mbedTLS, which allocates with m_tracked_calloc.
+#error "NimBLE requires MICROPY_TRACKED_ALLOC"
+#endif
+
 #if MICROPY_PY_BLUETOOTH_ENABLE_HCI_CMD || MICROPY_BLUETOOTH_USE_ZEPHYR_STATIC_ADDRESS
 // For ble_hs_hci_cmd_tx
 #include "nimble/host/src/ble_hs_hci_priv.h"

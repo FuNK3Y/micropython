@@ -110,6 +110,29 @@ INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/transport/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/nimble/transport/common/hci_h4/include
 INC += -I$(TOP)/$(NIMBLE_LIB_DIR)/porting/nimble/include
 
+# NimBLE's security manager uses mbedTLS (AES, AES-CMAC and P-256 ECDH).  When
+# the build doesn't include mbedTLS for SSL, build just the parts it needs.
+ifneq ($(MICROPY_PY_SSL)$(MICROPY_SSL_MBEDTLS),11)
+NIMBLE_MBEDTLS_DIR = lib/mbedtls
+GIT_SUBMODULES += $(NIMBLE_MBEDTLS_DIR)
+CFLAGS_EXTMOD += -DMBEDTLS_CONFIG_FILE=\"extmod/nimble/mbedtls_config_nimble.h\"
+CFLAGS_EXTMOD += -I$(TOP)/$(NIMBLE_MBEDTLS_DIR)/include
+SRC_THIRDPARTY_C += $(addprefix $(NIMBLE_MBEDTLS_DIR)/library/, \
+	aes.c \
+	bignum.c \
+	bignum_core.c \
+	cipher.c \
+	cipher_wrap.c \
+	cmac.c \
+	constant_time.c \
+	ecdh.c \
+	ecp.c \
+	ecp_curves.c \
+	platform.c \
+	platform_util.c \
+	)
+endif
+
 $(BUILD)/$(NIMBLE_LIB_DIR)/%.o: CFLAGS += -Wno-maybe-uninitialized -Wno-pointer-arith -Wno-unused-but-set-variable -Wno-format -Wno-sign-compare -Wno-old-style-declaration -Wno-implicit-fallthrough
 
 endif
